@@ -7,7 +7,14 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='10' fill='%23b3402f'/%3E%3Ctext x='32' y='40' font-size='24' text-anchor='middle' fill='%23f6efdd' font-family='serif'%3E蕲%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
-<body>
+<body class="theme-paper">
+  <!-- 前置加载动画（全屏 · 完整观看后进入） -->
+  <div class="splash" id="splash">
+    <video class="splash-video" id="splashVideo" src="assets/video/intro.mp4" playsinline preload="auto"></video>
+    <img class="splash-logo" src="assets/img/team-logo.png" alt="本草元境团队Logo">
+    <p class="splash-tip" id="splashTip">点击任意处进入元境 · 播放有声视频</p>
+    <div class="splash-progress"><i id="splashBar"></i></div>
+  </div>
   <!-- ==================== 沉浸氛围层 ==================== -->
   <div class="atmo" aria-hidden="true">
     <div class="sky-glow"></div>
@@ -18,9 +25,42 @@
       <path class="m3" d="M0 820 L260 700 L480 820 L700 660 L920 830 L1150 690 L1360 830 L1600 740 L1600 900 L0 900 Z"/>
     </svg>
     <div class="mist"></div>
-    <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+    <div class="cloud c1"></div><div class="cloud c2"></div>
     <div class="particles" id="particles"></div>
     <div class="dust" id="dust"></div>
+  </div>
+  <!-- 主题氛围层（宣纸鎏金 / 墨色鎏金） -->
+  <div class="atmo-ink" aria-hidden="true">
+    <div class="deco-paper">
+      <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+        <g stroke="rgba(180,140,66,.45)" fill="none" stroke-width="1.6">
+          <path d="M30 30 Q30 70 70 70 L150 70 Q190 70 190 30"/>
+          <path d="M1410 30 Q1410 70 1450 70 L1530 70 Q1570 70 1570 30"/>
+          <path d="M30 870 Q30 830 70 830 L150 830 Q190 830 190 870"/>
+          <path d="M1410 870 Q1410 830 1450 830 L1530 830 Q1570 830 1570 870"/>
+        </g>
+        <circle cx="800" cy="205" r="150" fill="none" stroke="rgba(180,140,66,.28)" stroke-width="1.5"/>
+        <circle cx="800" cy="205" r="112" fill="none" stroke="rgba(180,140,66,.2)" stroke-width="1"/>
+        <path d="M400 255 q120 70 240 0" stroke="rgba(180,140,66,.3)" stroke-width="2" fill="none"/>
+        <path d="M960 255 q120 70 240 0" stroke="rgba(180,140,66,.3)" stroke-width="2" fill="none"/>
+        <path d="M120 610 q90 60 180 0 t180 0" stroke="rgba(94,124,82,.3)" stroke-width="2.5" fill="none"/>
+        <path d="M1140 650 q90 60 180 0 t180 0" stroke="rgba(94,124,82,.22)" stroke-width="2.5" fill="none"/>
+        <circle cx="180" cy="200" r="2.4" fill="rgba(180,140,66,.55)"/>
+        <circle cx="1430" cy="640" r="2.4" fill="rgba(180,140,66,.5)"/>
+        <circle cx="620" cy="760" r="1.8" fill="rgba(180,140,66,.45)"/>
+        <circle cx="980" cy="120" r="1.8" fill="rgba(180,140,66,.45)"/>
+      </svg>
+    </div>
+    <div class="deco-dark">
+      <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+        <path d="M0 700 L180 480 L320 660 L480 430 L660 660 L820 500 L1000 680 L1180 470 L1360 660 L1600 520 L1600 900 L0 900 Z" fill="rgba(246,239,221,.09)"/>
+        <path d="M0 790 L240 600 L430 770 L640 560 L860 780 L1080 620 L1320 780 L1600 640 L1600 900 L0 900 Z" fill="rgba(246,239,221,.045)"/>
+        <path d="M100 880 Q160 710 300 820" stroke="rgba(94,124,82,.32)" stroke-width="6" fill="none"/>
+        <path d="M1340 860 Q1430 690 1550 800" stroke="rgba(94,124,82,.26)" stroke-width="5" fill="none"/>
+        <circle cx="1380" cy="168" r="86" fill="none" stroke="rgba(212,175,106,.35)" stroke-width="2"/>
+        <circle cx="1380" cy="168" r="122" fill="none" stroke="rgba(212,175,106,.14)" stroke-width="1.5"/>
+      </svg>
+    </div>
   </div>
 
   <!-- ==================== 应用 ==================== -->
@@ -29,11 +69,12 @@
     <!-- 顶部导航 -->
     <header class="topbar">
       <button class="brand" id="btnProfile" aria-label="个人中心">
-        <span class="seal seal-brand" aria-hidden="true"><b>本草</b><b>元境</b></span>
+        <img class="brand-logo" src="assets/img/team-logo.png" alt="本草元境团队Logo">
         <span class="brand-txt"><b>本草元境</b><em>多彩蕲珍 · 李时珍IP</em></span>
       </button>
       <nav class="topnav">
         <button class="tn-progress" data-tab="realm" title="五境进度"><span class="tn-dot"></span><b id="tnDone">0/5</b> 境</button>
+        <button class="tn-theme" id="btnTheme" title="切换背景风格">壁纸</button>
         <button data-tab="gallery">展示厅</button>
         <button data-tab="create">共创工坊</button>
         <button data-tab="me">我的</button>
@@ -41,70 +82,26 @@
     </header>
 
     <main class="pages">
-      <!-- ==================== 首页 ==================== -->
+      <!-- ==================== 首页（水墨单屏：五封面漂浮 + 点击弹出简介） ==================== -->
       <section class="page active" id="page-home">
-        <div class="hero-stage" id="heroStage">
-          <!-- 幻灯片（JS注入） -->
-          <div class="hero-left">
-            <div class="scroll-frame" id="scrollFrame">
-              <div class="scroll-rod rod-top"><i></i></div>
-              <div class="scroll-paper">
-                <div class="slides" id="heroSlides"></div>
-                <div class="scroll-vignette"></div>
-                <span class="scroll-seal" aria-hidden="true">蕲</span>
-                <p class="scroll-caption" id="heroCaption"></p>
-              </div>
-              <div class="scroll-rod rod-bottom"><i></i></div>
-            </div>
-          </div>
-          <div class="hero-right">
+        <div class="home-stage" id="homeStage">
+          <div class="stage-glow" aria-hidden="true"></div>
+          <svg class="stage-line" viewBox="0 0 1200 80" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M40 40 Q600 70 1160 40" stroke="currentColor" stroke-width="1.5" fill="none"/>
+          </svg>
+          <div class="cover-stage" id="coverStage"></div>
+          <aside class="realm-intro" id="realmIntro" aria-hidden="true">
+            <button class="icon-btn intro-close" id="btnIntroClose" aria-label="关闭">
+              <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </button>
             <div class="hero-info" id="heroInfo"></div>
             <div class="hero-actions">
               <button class="btn-gold" id="btnEnterRealm">进入本境 · 星辰链</button>
               <button class="btn-ghost" id="btnHeroVideo">▶ 观看动态海报</button>
             </div>
-            <p class="hero-tip" id="heroTip">⟳ 建议横屏体验 · 动态海报静音自动轮播</p>
-          </div>
-          <div class="hero-dots" id="heroDots"></div>
+          </aside>
+          <p class="hero-tip" id="heroTip">点击封面查看简介 · 左右滑动自由浏览五境</p>
         </div>
-
-        <!-- 五境总览 -->
-        <section class="strip">
-          <div class="strip-head">
-            <h2><span class="h2-seal">五境</span>寻圣总览</h2>
-            <div class="mode-switch" id="modeSwitch">
-              <button class="on" data-mode="order">顺序体验</button>
-              <button data-mode="free">自由探索</button>
-            </div>
-          </div>
-          <div class="overview" id="overview"></div>
-        </section>
-
-        <!-- 三大法宝 -->
-        <section class="strip">
-          <div class="strip-head"><h2><span class="h2-seal">平台</span>三大法宝</h2></div>
-          <div class="features">
-            <button class="feature f-ai" data-goto="chat">
-              <span class="seal seal-avatar" aria-hidden="true">李</span>
-              <b>AI 李时珍</b>
-              <p>医圣亲自答您所问，本草养生皆可谈，还能带您直达任一境</p>
-              <em>去找医圣 ›</em>
-            </button>
-            <button class="feature f-create" data-goto="create">
-              <svg viewBox="0 0 24 24"><path d="M4 20c4-1 8-2.5 10.5-5S18.6 8.9 19.4 7c.6-1.5 1.4-4.6-.5-5.6C16.9.6 13.7 1.7 13 2.6c-1 1.3-2.4 3.5-2 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M14.5 7.5c-2.8 0-8 2-9.5 6-.8 2.1-1 4.6-1 6.5 2 0 4.4-.2 6.5-1 4-1.5 6-6.7 6-9.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
-              <b>AI 共创工坊</b>
-              <p>口述灵感、挑选风格，生成专属于您的李时珍 IP 形象</p>
-              <em>开始创作 ›</em>
-            </button>
-            <button class="feature f-gallery" data-goto="gallery">
-              <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m3.5 15.5 5-5 4 4 3-3 5 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <b>作品展示厅</b>
-              <p>共赏五境海报与用户延伸作品，点赞投票支持创作者</p>
-              <em>去逛逛 ›</em>
-            </button>
-          </div>
-        </section>
-        <p class="foot-note">健康类内容仅供参考，不构成医疗建议 · 演示版本 · 五境动态海报获元宇宙设计周校级选拔赛三等奖</p>
       </section>
 
       <!-- ==================== 五境（Tab） ==================== -->
@@ -125,6 +122,26 @@
             <span class="pb-bar"><i id="pbBar2"></i></span>
           </div>
           <div class="overview overview-grid" id="overviewRealm"></div>
+          <div class="features features-inline">
+            <button class="feature f-ai" data-goto="chat">
+              <span class="seal seal-avatar" aria-hidden="true">李</span>
+              <b>AI 李时珍</b>
+              <p>医圣亲自答您所问，本草养生皆可谈，还能带您直达任一境</p>
+              <em>去找医圣 ›</em>
+            </button>
+            <button class="feature f-create" data-goto="create">
+              <svg viewBox="0 0 24 24"><path d="M4 20c4-1 8-2.5 10.5-5S18.6 8.9 19.4 7c.6-1.5 1.4-4.6-.5-5.6C16.9.6 13.7 1.7 13 2.6c-1 1.3-2.4 3.5-2 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M14.5 7.5c-2.8 0-8 2-9.5 6-.8 2.1-1 4.6-1 6.5 2 0 4.4-.2 6.5-1 4-1.5 6-6.7 6-9.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+              <b>AI 共创工坊</b>
+              <p>口述灵感、挑选风格，生成专属于您的李时珍 IP 形象</p>
+              <em>开始创作 ›</em>
+            </button>
+            <button class="feature f-gallery" data-goto="gallery">
+              <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m3.5 15.5 5-5 4 4 3-3 5 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <b>作品展示厅</b>
+              <p>共赏五境海报与用户延伸作品，点赞投票支持创作者</p>
+              <em>去逛逛 ›</em>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -220,10 +237,14 @@
     </main>
 
     <!-- 两角悬浮入口 -->
-    <button class="fab fab-ai" id="fabAi">
-      <span class="seal seal-avatar" aria-hidden="true">李</span>
-      <span class="fab-txt">AI李时珍</span>
-    </button>
+    <!-- AI 李时珍 · 桌面宠物（豆包定妆立绘版） -->
+    <div class="pet" id="petLi" role="button" tabindex="0" aria-label="AI李时珍：轻点对话，长按拖动">
+      <span class="pet-shadow" aria-hidden="true"></span>
+      <div class="pet-inner">
+        <img src="assets/img/pet-lishizhen.png" alt="AI李时珍" draggable="false">
+      </div>
+      <span class="pet-name">AI李时珍</span>
+    </div>
     <button class="fab fab-create" id="fabCreate">
       <svg viewBox="0 0 24 24"><path d="M4 20c4-1 8-2.5 10.5-5S18.6 8.9 19.4 7c.6-1.5 1.4-4.6-.5-5.6C16.9.6 13.7 1.7 13 2.6c-1 1.3-2.4 3.5-2 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M14.5 7.5c-2.8 0-8 2-9.5 6-.8 2.1-1 4.6-1 6.5 2 0 4.4-.2 6.5-1 4-1.5 6-6.7 6-9.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
       <span class="fab-txt">AI共创</span>
@@ -256,7 +277,7 @@
     <!-- ==================== AI 李时珍对话 ==================== -->
     <section class="sheet sheet-up" id="chatPanel" aria-hidden="true">
       <header class="sheet-header">
-        <span class="seal seal-avatar" aria-hidden="true">李</span>
+        <img class="chat-avatar" src="assets/img/li-avatar.jpg" alt="AI李时珍">
         <div class="sheet-title">
           <b>AI 李时珍</b>
           <p>本草问答 · 演示版（由开发助手暂代）</p>
@@ -267,10 +288,10 @@
       </header>
       <div class="chat-body" id="chatBody"></div>
       <div class="chat-chips" id="chatChips">
-        <button class="chip">蕲春四宝是什么？</button>
+        <button class="chip">枸杞怎么吃？</button>
         <button class="chip">带我去第二境</button>
-        <button class="chip">经常熬夜怎么调理？</button>
-        <button class="chip">李时珍是谁？</button>
+        <button class="chip">经常失眠怎么办？</button>
+        <button class="chip">湿气重怎么调理？</button>
       </div>
       <footer class="chat-inputbar">
         <button class="mic-btn" id="btnMicChat" aria-label="语音输入">

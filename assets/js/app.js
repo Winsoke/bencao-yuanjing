@@ -54,7 +54,7 @@ function buildAtmosphere() {
   const colors = ['rgba(212,175,106,', 'rgba(92,183,140,', 'rgba(246,239,221,'];
   const box = $('#particles');
   let html = '';
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 10; i++) {
     const c = colors[i % 3] + (0.2 + Math.random() * 0.35).toFixed(2) + ')';
     const size = 12 + Math.floor(Math.random() * 12);
     const dur = 16 + Math.floor(Math.random() * 18);
@@ -64,7 +64,7 @@ function buildAtmosphere() {
   box.innerHTML = html;
   const dust = $('#dust');
   let html2 = '';
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 12; i++) {
     const size = 2 + Math.floor(Math.random() * 3);
     html2 += `<i style="left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 100).toFixed(1)}%;width:${size}px;height:${size}px;animation-duration:${(2.5 + Math.random() * 4).toFixed(1)}s;animation-delay:${(Math.random() * 4).toFixed(1)}s"></i>`;
   }
@@ -99,32 +99,107 @@ function lightStar(realmId, idx) {
 /* ============================================================
    首页 · 动态海报自动轮播主舞台
    ============================================================ */
-const SLIDE_MS = 8000;
-function buildHeroSlides() {
-  $('#heroSlides').innerHTML = REALMS.map((r, i) => `
-    <div class="slide ${i === 0 ? 'active' : ''}">
-      <video src="${r.video}" poster="${r.poster}" muted loop playsinline preload="metadata"></video>
-    </div>`).join('');
-  $('#heroDots').innerHTML = REALMS.map((r, i) =>
-    `<button data-slide="${i}" ${i === 0 ? 'class="on"' : ''} title="${r.step} · ${r.name}">${'一二三四五'[i]}</button>`).join('');
-  $('#heroDots').addEventListener('click', e => {
-    const b = e.target.closest('button');
-    if (b) showSlide(Number(b.dataset.slide), true);
+/* ---------- 首页 · 曲型展示台（主境居中渐虚，点击主境聚焦） ---------- */
+let centerIdx = 0;
+let selectedRealmId = null;
+let coverEls = [];
+let dragX = 0, dragStartX = 0, draggingStage = false;
+function buildCovers() {
+  const stage = $('#coverStage');
+  if (!stage) return;
+  stage.innerHTML = REALMS.map(r => `
+    <article class="cover ${doneRealms().includes(r.id) ? 'done' : ''}" data-id="${r.id}" role="button" aria-label="${r.step} · ${r.name}">
+      <div class="cv-inner">
+        <img src="${r.poster}" alt="${r.name}" draggable="false">
+        <video src="${r.video}" poster="${r.poster}" muted loop playsinline preload="none"></video>
+        <span class="cv-step">${r.step}</span>
+        <span class="cv-done">已点亮 ✦</span>
+        <span class="cv-name">${r.name}</span>
+      </div>
+    </article>`).join('');
+  coverEls = $$('.cover', stage);
+  coverEls.forEach(c => c.addEventListener('click', e => {
+    e.stopPropagation();
+    if ($('#homeStage').classList.contains('focus')) return;
+    const idx = REALMS.findIndex(r => r.id === Number(c.dataset.id));
+    if (idx === centerIdx) openFocus(Number(c.dataset.id));
+    else { centerIdx = idx; layoutCovers(true); }
+  }));
+  stage.addEventListener('pointerdown', e => {
+    if (e.target.closest('.cover')) return;
+    draggingStage = true; dragStartX = e.clientX; dragX = 0;
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!draggingStage) return;
+    dragX = e.clientX - dragStartX;
+    layoutCovers(false);
+  });
+  const endDrag = () => {
+    if (!draggingStage) return;
+    draggingStage = false;
+    if (Math.abs(dragX) > 60) centerIdx = ((centerIdx - Math.sign(dragX)) % 5 + 5) % 5;
+    dragX = 0;
+    layoutCovers(true);
+  };
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+  stage.addEventListener('wheel', e => {
+    if ($('#homeStage').classList.contains('focus')) return;
+    e.preventDefault();
+    centerIdx = ((centerIdx + (e.deltaY > 0 ? 1 : -1)) % 5 + 5) % 5;
+    dragX = 0;
+    layoutCovers(true);
+  }, { passive: false });
+  layoutCovers(false);
+}
+function layoutCovers(anim) {
+  const stage = $('#coverStage');
+  if (!stage || !coverEls.length) return;
+  const W = stage.clientWidth;
+  const mobile = W < 820;
+  const spread = mobile ? W * 0.17 : Math.min(W * 0.19, 320);
+  coverEls.forEach((c, i) => {
+    let rel = ((i - centerIdx) % 5 + 5) % 5;
+    if (rel > 2) rel -= 5;
+    const far = Math.abs(rel);
+    if (!anim) c.style.transition = 'none';
+    else c.style.transition = '';
+    if (mobile && far > 1) {
+      c.style.setProperty('--op', 0);
+      c.style.pointerEvents = 'none';
+      return;
+    }
+    c.style.pointerEvents = '';
+    c.style.zIndex = 10 - far;
+    c.style.setProperty('--x', (rel * spread + dragX * 0.6) + 'px');
+    c.style.setProperty('--y', (far * far * 14) + 'px');
+    c.style.setProperty('--z', (-far * 150) + 'px');
+    c.style.setProperty('--ry', (-rel * 16) + 'deg');
+    c.style.setProperty('--op', far === 0 ? 1 : (far === 1 ? 0.72 : 0.45));
+    c.style.setProperty('--blur', far === 0 ? '0px' : (far === 1 ? '1.5px' : '3px'));
+    c.style.setProperty('--d', (i * 0.65) + 's');
+    // 只有主封面播放动态海报，两侧暂停并释放资源
+    const v = $('video', c);
+    if (v) {
+      if (far === 0 && !(navigator.connection && navigator.connection.saveData)) {
+        v.preload = 'auto';
+        v.play().catch(() => {});
+      } else {
+        v.pause();
+        v.preload = 'none';
+      }
+    }
+    c.classList.toggle('main', far === 0);
   });
 }
-function showSlide(i, manual) {
-  slideIdx = (i + REALMS.length) % REALMS.length;
-  const slides = $$('#heroSlides .slide');
-  slides.forEach((s, k) => {
-    const active = k === slideIdx;
-    s.classList.toggle('active', active);
-    const v = $('video', s);
-    if (!v) return;
-    if (active) v.play().catch(() => {});
-    else v.pause();
-  });
-  const r = REALMS[slideIdx];
-  $('#heroCaption').textContent = r.step + ' · ' + r.name;
+function openFocus(id) {
+  selectedRealmId = id;
+  const r = REALMS.find(x => x.id === id);
+  if (!r) return;
+  const hs = $('#homeStage');
+  hs.classList.add('focus');
+  coverEls.forEach(c => c.classList.toggle('main', Number(c.dataset.id) === id));
   $('#heroInfo').innerHTML = `
     <span class="hi-step">${r.step} · ${r.classic}</span>
     <h1>${r.name}</h1>
@@ -134,36 +209,22 @@ function showSlide(i, manual) {
       <span class="hi-tag">${r.phase}</span>
     </div>
     <p class="hi-intro">${r.intro}</p>`;
-  $$('#heroDots button').forEach(b => {
-    const on = Number(b.dataset.slide) === slideIdx;
-    b.classList.toggle('on', on);
-    if (on) { b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
-  });
-  if (manual) restartSlideTimer();
+  $('#realmIntro').classList.add('open');
+  $('#realmIntro').setAttribute('aria-hidden', 'false');
 }
-function restartSlideTimer() {
-  clearInterval(slideTimer);
-  if (carouselPaused) return;
-  slideTimer = setInterval(() => showSlide(slideIdx + 1, false), SLIDE_MS);
+function closeIntro() {
+  $('#realmIntro').classList.remove('open');
+  $('#realmIntro').setAttribute('aria-hidden', 'true');
+  const hs = $('#homeStage');
+  if (hs.classList.contains('focus')) {
+    hs.classList.remove('focus');
+    coverEls.forEach(c => c.classList.remove('main'));
+    dragX = 0;
+    layoutCovers(true);
+  }
 }
-function pauseCarousel() { carouselPaused = true; clearInterval(slideTimer); }
-function resumeCarousel() { carouselPaused = false; restartSlideTimer(); }
-function initCarousel() {
-  buildHeroSlides();
-  showSlide(0, false);
-  restartSlideTimer();
-  const stage = $('#heroStage');
-  stage.addEventListener('mouseenter', pauseCarousel);
-  stage.addEventListener('mouseleave', resumeCarousel);
-  stage.addEventListener('touchstart', pauseCarousel, { passive: true });
-  stage.addEventListener('touchend', () => setTimeout(resumeCarousel, 4000), { passive: true });
-  document.addEventListener('keydown', e => {
-    if (currentTab !== 'home') return;
-    if ($('#chatPanel').classList.contains('open') || $('#realmPage').classList.contains('open')) return;
-    if (e.key === 'ArrowRight') showSlide(slideIdx + 1, true);
-    if (e.key === 'ArrowLeft') showSlide(slideIdx - 1, true);
-  });
-}
+function pauseCarousel() {}
+function resumeCarousel() {}
 
 /* ---------- 五境总览 ---------- */
 function overviewCardHTML(r) {
@@ -181,8 +242,10 @@ function overviewCardHTML(r) {
     </article>`;
 }
 function renderOverview() {
-  $('#overview').innerHTML = REALMS.map(overviewCardHTML).join('');
-  $('#overviewRealm').innerHTML = REALMS.map(overviewCardHTML).join('');
+  const home = $('#overview');
+  if (home) home.innerHTML = REALMS.map(overviewCardHTML).join('');
+  const realmBox = $('#overviewRealm');
+  if (realmBox) realmBox.innerHTML = REALMS.map(overviewCardHTML).join('');
   $$('#overview .overview-card, #overviewRealm .overview-card').forEach(card => {
     card.addEventListener('click', () => openRealm(Number(card.dataset.realm), journeyMode));
   });
@@ -245,7 +308,7 @@ const STAR_META = {
 const STAR_SVG = p => `<svg viewBox="0 0 24 24" style="color:${p}"><path d="M12 2 14.7 9.3 22 12 14.7 14.7 12 22 9.3 14.7 2 12 9.3 9.3Z" fill="currentColor"/></svg>`;
 const PLAY_SVG = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
 
-function openRealm(id, navMode) {
+function openRealm(id, navMode, fromHome) {
   currentRealm = id;
   realmNavMode = navMode || 'order';
   markRealmDone(id);
@@ -256,6 +319,8 @@ function openRealm(id, navMode) {
   const page = $('#realmPage');
   page.innerHTML = `
     <div class="realm-space" id="realmSpace">
+      <div class="realm-stars" id="realmStars" aria-hidden="true"></div>
+      <div class="realm-clouds" id="realmClouds" aria-hidden="true"></div>
       <div class="realm-top">
         <button class="icon-btn" id="btnRealmBack" aria-label="返回">
           <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -311,16 +376,50 @@ function openRealm(id, navMode) {
 
   /* 入场：封面后缩 → 星图展开 */
   const space = $('#realmSpace');
+  if (fromHome) space.classList.add('from-home');
+  spawnStars(space);
+  spawnClouds(space);
   requestAnimationFrame(() => requestAnimationFrame(() => {
     space.classList.add('settled');
     buildConstellation(space, r);
   }));
+}
+/* 夜空繁星：随机散布的发光星点，各自闪烁 */
+function spawnStars(space) {
+  const box = $('#realmStars', space);
+  if (!box) return;
+  const kinds = ['tw-a', 'tw-b', 'tw-c'];
+  let html = '';
+  for (let i = 0; i < 46; i++) {
+    const s = (2 + Math.random() * 2.6).toFixed(1);
+    html += `<i class="${kinds[i % 3]}" style="left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 100).toFixed(1)}%;width:${s}px;height:${s}px;animation-delay:${(Math.random() * 4).toFixed(1)}s"></i>`;
+  }
+  box.innerHTML = html;
+}
+/* 宣纸主题流云（右→左漂移） */
+function spawnClouds(space) {
+  const box = $('#realmClouds', space);
+  if (!box) return;
+  let html = '';
+  for (let i = 0; i < 5; i++) {
+    const w = 340 + Math.random() * 260;
+    html += `<i style="--cw:${w.toFixed(0)}px;--ch:${(44 + Math.random() * 40).toFixed(0)}px;--ct:${(8 + Math.random() * 78).toFixed(0)}%;--cd:${(36 + Math.random() * 26).toFixed(1)}s;--cdl:${(-Math.random() * 40).toFixed(1)}s;--co:${(0.5 + Math.random() * 0.35).toFixed(2)}"></i>`;
+  }
+  box.innerHTML = html;
 }
 function closeRealm() {
   const page = $('#realmPage');
   page.classList.remove('open');
   page.setAttribute('aria-hidden', 'true');
   refreshProgress();
+  const hs = $('#homeStage');
+  if (hs) {
+    hs.classList.remove('entering', 'focus');
+    if (currentTab === 'home' && coverEls.length) {
+      dragX = 0;
+      layoutCovers(true);
+    }
+  }
   if (currentTab === 'home') resumeCarousel();
 }
 
@@ -442,11 +541,22 @@ $('#videoMask').addEventListener('click', e => { if (e.target === e.currentTarge
    AI 李时珍对话
    ============================================================ */
 function matchKB(text) {
-  const t = text.toLowerCase();
+  // 数字境次归一（"第1境"→"第一境"）
+  const t = text.toLowerCase().replace(/第\s*([一二三四五1-5])\s*境/g, (m, n) => {
+    const map = { '一': 0, '二': 1, '三': 2, '四': 3, '五': 4, '1': 0, '2': 1, '3': 2, '4': 3, '5': 4 };
+    return '第' + '一二三四五'[map[n]] + '境';
+  });
+  let best = null, bestScore = 0, bestLen = 0;
   for (const entry of KB) {
-    if (entry.keys.some(k => t.includes(k))) return entry;
+    let score = 0, mLen = 0;
+    for (const k of entry.keys) {
+      if (t.includes(k)) { score += k.length >= 3 ? 3 : 1; mLen += k.length; }
+    }
+    if (score > bestScore || (score === bestScore && mLen > bestLen)) {
+      bestScore = score; bestLen = mLen; best = entry;
+    }
   }
-  return null;
+  return best;
 }
 function pushMsg(html, cls) {
   const body = $('#chatBody');
@@ -489,7 +599,73 @@ function closeChat() {
   $('#chatPanel').setAttribute('aria-hidden', 'true');
   if (currentTab === 'home' && !$('#realmPage').classList.contains('open')) resumeCarousel();
 }
-$('#fabAi').addEventListener('click', openChat);
+/* ---------- AI 李时珍 · 桌面宠物（轻点对话 / 长按拖动） ---------- */
+(function () {
+  const pet = $('#petLi');
+  if (!pet) return;
+  const saved = store.get('byj_pet_pos', null);
+  const PAD = 6;
+  const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+  if (saved && typeof saved.left === 'number') {
+    pet.style.left = clamp(saved.left, PAD, window.innerWidth - 80 - PAD) + 'px';
+    pet.style.top = clamp(saved.top, PAD, window.innerHeight - 120 - PAD) + 'px';
+  }
+  let pressed = false, moved = false, dragging = false;
+  let sx = 0, sy = 0, ox = 0, oy = 0;
+  pet.addEventListener('pointerdown', e => {
+    petAct = Date.now();
+    pet.classList.remove('docked-l', 'docked-r');
+    pressed = true; moved = false; dragging = false;
+    sx = e.clientX; sy = e.clientY;
+    const r = pet.getBoundingClientRect();
+    ox = r.left; oy = r.top;
+    try { pet.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  pet.addEventListener('pointermove', e => {
+    if (!pressed) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (!moved && Math.hypot(dx, dy) > 6) moved = true;
+    if (moved) {
+      dragging = true;
+      pet.classList.add('dragging');
+      pet.style.left = clamp(ox + dx, PAD, window.innerWidth - 80 - PAD) + 'px';
+      pet.style.top = clamp(oy + dy, PAD, window.innerHeight - 120 - PAD) + 'px';
+    }
+  });
+  function release() {
+    if (!pressed) return;
+    petAct = Date.now();
+    pressed = false;
+    if (dragging) {
+      dragging = false;
+      pet.classList.remove('dragging');
+      pet.classList.add('drop');
+      setTimeout(() => pet.classList.remove('drop'), 420);
+      store.set('byj_pet_pos', { left: parseFloat(pet.style.left), top: parseFloat(pet.style.top) });
+    } else if (!moved) {
+      pet.classList.add('happy');
+      setTimeout(() => pet.classList.remove('happy'), 700);
+      openChat();
+    }
+  }
+  pet.addEventListener('pointerup', release);
+  pet.addEventListener('pointercancel', release);
+  pet.addEventListener('click', e => e.preventDefault()); // 防 click 重复触发
+  pet.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openChat(); }
+  });
+  // 空闲 9 秒自动侧身藏半身，点击再出来
+  let petAct = Date.now();
+  setInterval(() => {
+    const busy = $('#chatPanel').classList.contains('open') || $('#realmPage').classList.contains('open');
+    if (busy || pet.classList.contains('dragging')) return;
+    if (!pet.classList.contains('docked-l') && !pet.classList.contains('docked-r') &&
+        Date.now() - petAct > 9000) {
+      const r = pet.getBoundingClientRect();
+      pet.classList.add(r.left + r.width / 2 < window.innerWidth / 2 ? 'docked-l' : 'docked-r');
+    }
+  }, 2000);
+})();
 $('#btnCloseChat').addEventListener('click', closeChat);
 $('#btnSend').addEventListener('click', () => {
   const inp = $('#chatInput');
@@ -820,20 +996,82 @@ $$('.menu-item[data-toast]').forEach(m =>
    ============================================================ */
 $('#btnProfile').addEventListener('click', () => switchTab('me'));
 $('#fabCreate').addEventListener('click', () => switchTab('create'));
-$('#btnEnterRealm').addEventListener('click', () => openRealm(REALMS[slideIdx].id, journeyMode));
-$('#btnHeroVideo').addEventListener('click', () => {
-  const r = REALMS[slideIdx];
-  openVideo(r.video, r.step + ' · ' + r.name + '（动态海报）');
+$('#btnEnterRealm').addEventListener('click', () => {
+  if (!selectedRealmId) return;
+  const hs = $('#homeStage');
+  if (hs) {
+    hs.classList.add('entering');
+    $('#realmIntro').classList.remove('open');
+    $('#realmIntro').setAttribute('aria-hidden', 'true');
+  }
+  setTimeout(() => openRealm(selectedRealmId, journeyMode, true), 520);
 });
+$('#btnHeroVideo').addEventListener('click', () => {
+  const r = REALMS.find(x => x.id === selectedRealmId);
+  if (r) openVideo(r.video, r.step + ' · ' + r.name + '（动态海报）');
+});
+$('#btnIntroClose').addEventListener('click', closeIntro);
 $$('.feature').forEach(f => f.addEventListener('click', () => {
   const goto = f.dataset.goto;
   if (goto === 'chat') openChat();
   else switchTab(goto);
 }));
 
+/* ---------- 背景主题切换（宣纸鎏金默认 / 墨色鎏金） ---------- */
+let theme = store.get('byj_theme', 'paper');
+function applyTheme() {
+  document.body.classList.toggle('theme-paper', theme === 'paper');
+  document.body.classList.toggle('theme-ink', theme === 'ink');
+  const btn = $('#btnTheme');
+  if (btn) btn.textContent = theme === 'paper' ? '墨色' : '宣纸';
+}
+const themeBtn = $('#btnTheme');
+if (themeBtn) themeBtn.addEventListener('click', () => {
+  theme = theme === 'paper' ? 'ink' : 'paper';
+  store.set('byj_theme', theme);
+  applyTheme();
+});
+applyTheme();
+
+/* ---------- 前置加载动画（点击开播有声视频 · 强制看完后进入元境） ---------- */
+(function () {
+  const splash = $('#splash');
+  if (!splash) return;
+  const v = $('#splashVideo');
+  const bar = $('#splashBar');
+  const tip = $('#splashTip');
+  let started = false, entered = false;
+  const enter = () => {
+    if (entered) return;
+    entered = true;
+    if (v) v.pause();
+    splash.classList.add('hide');
+    setTimeout(() => { splash.style.display = 'none'; }, 700);
+  };
+  v.addEventListener('ended', enter);
+  v.addEventListener('playing', () => {
+    started = true;
+    if (tip) tip.classList.add('off');
+  });
+  v.addEventListener('error', () => {
+    if (!started) { v.load(); v.play().catch(() => {}); } // 加载失败重试一次
+    else enter(); // 播放中途异常才兜底进入
+  });
+  if (bar) {
+    v.addEventListener('timeupdate', () => {
+      if (v.duration) bar.style.width = (v.currentTime / v.duration * 100) + '%';
+    });
+  }
+  // 浏览器禁止有声视频自动播放：首次点击开启有声播放，之后点击不跳过
+  splash.addEventListener('pointerdown', () => {
+    if (!started) v.play().catch(() => {});
+  });
+  v.play().catch(() => {}); // 若浏览器允许（已建立信任）则直接开播
+})();
+
 /* ---------- 初始化 ---------- */
 buildAtmosphere();
-initCarousel();
+buildCovers();
 renderOverview();
 renderGallery();
 renderMyWorks();
