@@ -584,9 +584,22 @@ function sendChat(text) {
     pushMsg(entry ? aiReplyHTML(entry) : escapeHTML(KB_FALLBACK), 'ai');
   }, 750);
 }
+/* 快捷提问：每次打开随机取 4 条展示 */
+function renderChatChips() {
+  const box = $('#chatChips');
+  if (!box || typeof CHAT_CHIPS === 'undefined') return;
+  const pool = CHAT_CHIPS.slice();
+  let html = '';
+  for (let i = 0; i < 4 && pool.length; i++) {
+    const j = Math.floor(Math.random() * pool.length);
+    html += `<button class="chip">${pool.splice(j, 1)[0]}</button>`;
+  }
+  box.innerHTML = html;
+}
 function openChat() {
   $('#chatPanel').classList.add('open');
   $('#chatPanel').setAttribute('aria-hidden', 'false');
+  renderChatChips();
   if (!chatOpened) {
     chatOpened = true;
     pushMsg('贫道李时珍，在此候教。可问本草、养生、医圣生平，或说"带我去第X境"。当前为演示版，由开发助手暂代应答；正式版将接入大模型 + 本草知识库。', 'ai');
@@ -665,6 +678,15 @@ function closeChat() {
       pet.classList.add(r.left + r.width / 2 < window.innerWidth / 2 ? 'docked-l' : 'docked-r');
     }
   }, 2000);
+  // 横竖屏切换时，把桌宠拉回可视区（防止坐标留在屏幕外）
+  const keepVisible = () => {
+    const r = pet.getBoundingClientRect();
+    pet.style.left = clamp(r.left, PAD, window.innerWidth - pet.offsetWidth - PAD) + 'px';
+    pet.style.top = clamp(r.top, PAD, window.innerHeight - pet.offsetHeight - PAD) + 'px';
+    pet.style.bottom = 'auto';
+  };
+  window.addEventListener('resize', keepVisible);
+  window.addEventListener('orientationchange', keepVisible);
 })();
 $('#btnCloseChat').addEventListener('click', closeChat);
 $('#btnSend').addEventListener('click', () => {
@@ -1040,7 +1062,21 @@ applyTheme();
   const v = $('#splashVideo');
   const bar = $('#splashBar');
   const tip = $('#splashTip');
+  const rot = $('#splashRotate');
   let started = false, entered = false;
+  const isPortrait = () => window.innerHeight > window.innerWidth;
+  const checkOrient = () => {
+    if (!rot) return;
+    if (isPortrait()) {
+      rot.classList.add('show'); // 竖屏：显示旋转提示，暂停视频
+      if (v) v.pause();
+    } else {
+      rot.classList.remove('show');
+    }
+  };
+  checkOrient();
+  window.addEventListener('resize', checkOrient);
+  window.addEventListener('orientationchange', checkOrient);
   const enter = () => {
     if (entered) return;
     entered = true;
@@ -1064,9 +1100,9 @@ applyTheme();
   }
   // 浏览器禁止有声视频自动播放：首次点击开启有声播放，之后点击不跳过
   splash.addEventListener('pointerdown', () => {
-    if (!started) v.play().catch(() => {});
+    if (!started && !isPortrait()) v.play().catch(() => {});
   });
-  v.play().catch(() => {}); // 若浏览器允许（已建立信任）则直接开播
+  if (!isPortrait()) v.play().catch(() => {}); // 横屏时尝试直接开播（浏览器允许则免点击）
 })();
 
 /* ---------- 初始化 ---------- */
