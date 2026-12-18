@@ -177,7 +177,7 @@ function layoutCovers(anim) {
     c.style.setProperty('--z', (-far * 150) + 'px');
     c.style.setProperty('--ry', (-rel * 16) + 'deg');
     c.style.setProperty('--op', far === 0 ? 1 : (far === 1 ? 0.72 : 0.45));
-    c.style.setProperty('--blur', far === 0 ? '0px' : (far === 1 ? '1.5px' : '3px'));
+    c.style.setProperty('--fade', far === 0 ? 0 : (far === 1 ? 0.3 : 0.55));
     c.style.setProperty('--d', (i * 0.65) + 's');
     // 只有主封面播放动态海报，两侧暂停并释放资源
     const v = $('video', c);
@@ -562,7 +562,10 @@ function pushMsg(html, cls) {
   const body = $('#chatBody');
   const div = document.createElement('div');
   div.className = 'msg ' + cls;
-  div.innerHTML = html;
+  div.innerHTML = cls === 'ai'
+    ? '<img class="msg-avatar" src="assets/img/li-avatar.jpg" alt="李时珍">' +
+      '<div class="msg-body">' + html + '</div>'
+    : html;
   body.appendChild(div);
   body.scrollTop = body.scrollHeight;
   return div;
@@ -655,7 +658,7 @@ function openChat() {
   renderChatChips();
   if (!chatOpened) {
     chatOpened = true;
-    pushMsg('贫道李时珍，在此候教。可问本草、养生、医圣生平，或说"带我去第X境"。当前为本地知识库模式，云端大模型接入后将自动启用。', 'ai');
+    pushMsg('贫道李时珍，在此候教。本草功效、养生之道、医圣生平，皆可相问；若想亲历某一境，只消说"带我去第X境"。请讲。', 'ai');
   }
   pauseCarousel();
   setTimeout(() => $('#chatInput').focus(), 350);

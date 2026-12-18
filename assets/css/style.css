@@ -475,8 +475,22 @@ img,video{display:block}
 }
 .msg{max-width:78%;padding:11px 14px;border-radius:15px;margin-bottom:12px;font-size:14px;line-height:1.8;word-break:break-word;animation:rise .3s ease}
 .msg.ai{
+  display:flex; align-items:flex-start; gap:8px;
+  max-width:86%;
+  background:transparent; box-shadow:none; padding:0;
+  border-radius:0; color:var(--text);
+}
+.msg-avatar{
+  width:34px; height:34px; border-radius:50%; flex:none;
+  object-fit:cover; margin-top:2px;
+  border:1.5px solid rgba(212,175,106,.65);
+  box-shadow:0 0 8px rgba(212,175,106,.35);
+}
+.msg.ai .msg-body{
   background:linear-gradient(160deg,var(--paper),var(--paper2));
-  color:var(--text);border-top-left-radius:4px;
+  color:var(--text);
+  border-radius:4px 14px 14px 14px;
+  padding:10px 13px;
   box-shadow:0 3px 12px rgba(0,0,0,.35);
 }
 .msg.user{
@@ -501,6 +515,24 @@ img,video{display:block}
 .typing i:nth-child(2){animation-delay:.2s}
 .typing i:nth-child(3){animation-delay:.4s}
 @keyframes blink{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+/* 宣纸主题 · AI 对话页整体换肤 */
+body.theme-paper #chatPanel{background:linear-gradient(180deg,#f9f3e6,#f1e8d4)}
+body.theme-paper #chatPanel .sheet-header{background:rgba(180,140,66,.08); border-bottom-color:rgba(141,109,60,.3)}
+body.theme-paper #chatPanel .sheet-title b{color:#6d3a2a}
+body.theme-paper #chatPanel .sheet-title p{color:rgba(93,70,40,.6)}
+body.theme-paper #chatPanel .icon-btn{color:#6d4a2a; border-color:rgba(141,109,60,.4); background:rgba(255,252,242,.7)}
+body.theme-paper #chatPanel .chat-inputbar{background:rgba(255,252,242,.75); border-color:rgba(141,109,60,.35)}
+body.theme-paper #chatPanel .chat-inputbar input{color:#4a3b26}
+body.theme-paper #chatPanel .chat-inputbar input::placeholder{color:rgba(93,70,40,.45)}
+body.theme-paper #chatPanel .mic-btn{color:#6d4a2a; border-color:rgba(141,109,60,.5); background:rgba(141,109,60,.08)}
+body.theme-paper #chatPanel .chip{color:#6d4a2a; border-color:rgba(141,109,60,.5); background:rgba(141,109,60,.07)}
+body.theme-paper #chatPanel .chat-disclaimer{color:rgba(93,70,40,.5)}
+body.theme-paper #chatPanel .msg.ai .msg-body{
+  background:linear-gradient(160deg,#fffdf6,#f5ecd7);
+  box-shadow:0 3px 12px rgba(96,64,20,.18);
+  border:1px solid rgba(180,140,66,.35);
+}
+body.theme-paper #chatPanel .msg-avatar{border-color:rgba(180,140,66,.65)}
 
 /* ============================================================
    五境体验页 = 整页星图（封面后缩 · 群星相连 · 光芒汇聚）
@@ -1076,8 +1108,7 @@ body.theme-ink .home-stage::before{background:radial-gradient(120% 90% at 50% 11
 .stage-glow{
   position:absolute; left:50%; top:76%; transform:translate(-50%,-50%);
   width:min(1200px,96%); height:270px; z-index:1; pointer-events:none;
-  background:radial-gradient(50% 50% at 50% 50%, var(--glow), transparent 70%);
-  filter:blur(18px);
+  background:radial-gradient(50% 50% at 50% 50%, var(--glow), transparent 76%);
 }
 .stage-line{position:absolute; left:50%; top:72%; transform:translateX(-50%); width:min(1100px,90%); z-index:1; pointer-events:none; color:var(--gold)}
 .stage-line path{opacity:.5}
@@ -1092,7 +1123,6 @@ body.theme-ink .home-stage::before{background:radial-gradient(120% 90% at 50% 11
   cursor:pointer; border-radius:14px;
   transform:translate(-50%,-50%) translateX(var(--x,0px)) translateY(var(--y,0px)) translateZ(var(--z,0px)) rotateY(var(--ry,0deg));
   opacity:var(--op,1);
-  filter:blur(var(--blur,0px));
   transition:transform .6s cubic-bezier(.25,1,.35,1), left .6s cubic-bezier(.25,1,.35,1), top .6s cubic-bezier(.25,1,.35,1), opacity .45s, filter .45s, width .6s, height .6s;
   will-change:transform, opacity, filter;
 }
@@ -1108,6 +1138,13 @@ body.theme-ink .home-stage::before{background:radial-gradient(120% 90% at 50% 11
 .cv-inner video{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block}
 .cv-inner video{opacity:0; transition:opacity .5s}
 .cover.main .cv-inner video{opacity:1}
+/* 渐虚雾化遮罩（替代 blur 滤镜，手机零负担） */
+.cv-inner::after{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(180deg, rgba(255,253,246,.55), rgba(150,120,70,.3));
+  opacity:var(--fade, 0);
+  transition:opacity .5s;
+}
 .cover.main .cv-inner{box-shadow:var(--cv-shadow-h), 0 0 36px var(--glow)}
 .cover img{width:100%; height:100%; object-fit:cover; display:block}
 .cv-step{
