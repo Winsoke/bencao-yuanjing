@@ -573,16 +573,69 @@ function aiReplyHTML(entry) {
   if (entry.health) html += '<span class="disclaimer-line">※ 内容仅供参考，不构成医疗建议</span>';
   return html;
 }
+const chatHistory = [];
+/* 云端中转（方案B）：Cloudflare Worker + 智谱免费模型。部署后把 Worker 地址填到下面 */
+const CLOUD_WORKER_URL = 'https://1564702224-9g45jlmy8h.ap-guangzhou.tencentscf.com';
+function askCloud(text) {
+  if (!CLOUD_WORKER_URL) return Promise.resolve(null);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 30000);
+  return fetch(CLOUD_WORKER_URL + '/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: text, history: chatHistory }),
+    signal: ctrl.signal
+  })
+    .then(r => r.json())
+    .then(d => { clearTimeout(timer); return (d && d.ok && d.reply) ? d.reply : null; })
+    .catch(() => { clearTimeout(timer); return null; });
+}
 function sendChat(text) {
   text = (text || '').trim();
   if (!text) return;
   pushMsg(escapeHTML(text), 'user');
   const typing = pushMsg('<span class="typing"><i></i><i></i><i></i></span>', 'ai');
-  setTimeout(() => {
-    typing.remove();
+
+  /* 三层递进：本地AI服务(配Key) → 免费大模型 → 本地知识库兜底 */
+  const localFallback = () => {
     const entry = matchKB(text);
     pushMsg(entry ? aiReplyHTML(entry) : escapeHTML(KB_FALLBACK), 'ai');
-  }, 750);
+    return entry ? entry.reply : KB_FALLBACK;
+  };
+  const remember = reply => {
+    chatHistory.push({ role: 'user', content: text });
+    chatHistory.push({ role: 'assistant', content: reply });
+  };
+  const showReply = reply => {
+    pushMsg(escapeHTML(reply) +
+      '<span class="disclaimer-line">※ 内容仅供参考，不构成医疗建议</span>', 'ai');
+  };
+
+  (async () => {
+    let reply = null;
+    // ① 本地 AI 服务（启动AI服务.bat 且已配 Key 时最优）
+    try {
+      const r = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, history: chatHistory })
+      });
+      const ct = r.headers.get('Content-Type') || '';
+      if (ct.includes('json')) {
+        const data = await r.json();
+        if (data && data.ok && data.reply) reply = data.reply;
+      }
+    } catch (err) { /* 无本地服务则跳过 */ }
+    // ② 云端中转（Cloudflare Worker + 智谱免费模型，公网零成本）
+    if (!reply) reply = await askCloud(text);
+    typing.remove();
+    if (reply) {
+      showReply(reply);
+      remember(reply);
+    } else {
+      remember(localFallback());
+    }
+  })();
 }
 /* 快捷提问：每次打开随机取 4 条展示 */
 function renderChatChips() {
@@ -602,7 +655,7 @@ function openChat() {
   renderChatChips();
   if (!chatOpened) {
     chatOpened = true;
-    pushMsg('贫道李时珍，在此候教。可问本草、养生、医圣生平，或说"带我去第X境"。当前为演示版，由开发助手暂代应答；正式版将接入大模型 + 本草知识库。', 'ai');
+    pushMsg('贫道李时珍，在此候教。可问本草、养生、医圣生平，或说"带我去第X境"。当前为本地知识库模式，云端大模型接入后将自动启用。', 'ai');
   }
   pauseCarousel();
   setTimeout(() => $('#chatInput').focus(), 350);
@@ -1062,21 +1115,7 @@ applyTheme();
   const v = $('#splashVideo');
   const bar = $('#splashBar');
   const tip = $('#splashTip');
-  const rot = $('#splashRotate');
   let started = false, entered = false;
-  const isPortrait = () => window.innerHeight > window.innerWidth;
-  const checkOrient = () => {
-    if (!rot) return;
-    if (isPortrait()) {
-      rot.classList.add('show'); // 竖屏：显示旋转提示，暂停视频
-      if (v) v.pause();
-    } else {
-      rot.classList.remove('show');
-    }
-  };
-  checkOrient();
-  window.addEventListener('resize', checkOrient);
-  window.addEventListener('orientationchange', checkOrient);
   const enter = () => {
     if (entered) return;
     entered = true;
@@ -1100,9 +1139,9 @@ applyTheme();
   }
   // 浏览器禁止有声视频自动播放：首次点击开启有声播放，之后点击不跳过
   splash.addEventListener('pointerdown', () => {
-    if (!started && !isPortrait()) v.play().catch(() => {});
+    if (!started) v.play().catch(() => {});
   });
-  if (!isPortrait()) v.play().catch(() => {}); // 横屏时尝试直接开播（浏览器允许则免点击）
+  v.play().catch(() => {}); // 若浏览器允许（已建立信任）则直接开播
 })();
 
 /* ---------- 初始化 ---------- */
