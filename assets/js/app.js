@@ -182,7 +182,8 @@ function layoutCovers(anim) {
     // 只有主封面播放动态海报，两侧暂停并释放资源
     const v = $('video', c);
     if (v) {
-      if (far === 0 && !(navigator.connection && navigator.connection.saveData)) {
+      const allowVideo = window.__videoOK || !window.matchMedia('(pointer: coarse)').matches;
+      if (far === 0 && allowVideo && !(navigator.connection && navigator.connection.saveData)) {
         v.preload = 'auto';
         v.play().catch(() => {});
       } else {
@@ -609,9 +610,11 @@ function sendChat(text) {
     chatHistory.push({ role: 'user', content: text });
     chatHistory.push({ role: 'assistant', content: reply });
   };
-  const showReply = reply => {
-    pushMsg(escapeHTML(reply) +
-      '<span class="disclaimer-line">※ 内容仅供参考，不构成医疗建议</span>', 'ai');
+  const showReply = (reply, entry) => {
+    let html = escapeHTML(reply);
+    if (entry && entry.jump) html += jumpCardHTML(entry.jump);
+    html += '<span class="disclaimer-line">※ 内容仅供参考，不构成医疗建议</span>';
+    pushMsg(html, 'ai');
   };
 
   (async () => {
@@ -633,7 +636,7 @@ function sendChat(text) {
     if (!reply) reply = await askCloud(text);
     typing.remove();
     if (reply) {
-      showReply(reply);
+      showReply(reply, matchKB(text));
       remember(reply);
     } else {
       remember(localFallback());
@@ -658,7 +661,7 @@ function openChat() {
   renderChatChips();
   if (!chatOpened) {
     chatOpened = true;
-    pushMsg('贫道李时珍，在此候教。本草功效、养生之道、医圣生平，皆可相问；若想亲历某一境，只消说"带我去第X境"。请讲。', 'ai');
+    pushMsg('贫道李时珍，在此候教。本草功效、养生之道、医圣生平，皆可相问。请讲。', 'ai');
   }
   pauseCarousel();
   setTimeout(() => $('#chatInput').focus(), 350);
@@ -1111,44 +1114,29 @@ if (themeBtn) themeBtn.addEventListener('click', () => {
 });
 applyTheme();
 
-/* ---------- 前置加载动画（点击开播有声视频 · 强制看完后进入元境） ---------- */
+/* ---------- 前置封面（纯图片 · 点击进入元境） ---------- */
 (function () {
   const splash = $('#splash');
   if (!splash) return;
-  const v = $('#splashVideo');
-  const bar = $('#splashBar');
-  const tip = $('#splashTip');
-  let started = false, entered = false;
+  let entered = false;
   const enter = () => {
     if (entered) return;
     entered = true;
-    if (v) v.pause();
     splash.classList.add('hide');
     setTimeout(() => { splash.style.display = 'none'; }, 700);
   };
-  v.addEventListener('ended', enter);
-  v.addEventListener('playing', () => {
-    started = true;
-    if (tip) tip.classList.add('off');
-  });
-  v.addEventListener('error', () => {
-    if (!started) { v.load(); v.play().catch(() => {}); } // 加载失败重试一次
-    else enter(); // 播放中途异常才兜底进入
-  });
-  if (bar) {
-    v.addEventListener('timeupdate', () => {
-      if (v.duration) bar.style.width = (v.currentTime / v.duration * 100) + '%';
-    });
-  }
-  // 浏览器禁止有声视频自动播放：首次点击开启有声播放，之后点击不跳过
-  splash.addEventListener('pointerdown', () => {
-    if (!started) v.play().catch(() => {});
-  });
-  v.play().catch(() => {}); // 若浏览器允许（已建立信任）则直接开播
+  splash.addEventListener('pointerdown', enter);
 })();
 
 /* ---------- 初始化 ---------- */
 buildAtmosphere();
+// 手机端：首次点击屏幕后才启用封面动态视频（保首屏流畅）
+document.addEventListener('pointerdown', () => {
+  if (!window.__videoOK) {
+    window.__videoOK = true;
+    layoutCovers(true);
+  }
+}, { once: true });
 buildCovers();
 renderOverview();
 renderGallery();

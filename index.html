@@ -8,12 +8,10 @@
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body class="theme-paper">
-  <!-- 前置加载动画（全屏 · 完整观看后进入） -->
+  <!-- 前置封面（纯图片 · 点击按钮进入） -->
   <div class="splash" id="splash">
-    <video class="splash-video" id="splashVideo" src="assets/video/intro.mp4" playsinline preload="auto"></video>
-    <img class="splash-logo" src="assets/img/team-logo.png" alt="本草元境团队Logo">
-    <p class="splash-tip" id="splashTip">点击任意处进入元境 · 播放有声视频</p>
-    <div class="splash-progress"><i id="splashBar"></i></div>
+    <img class="splash-bg" src="assets/img/splash-cover.jpg" alt="本草元境">
+    <p class="splash-tip" id="splashTip">点击任意处进入元境</p>
   </div>
   <!-- ==================== 沉浸氛围层 ==================== -->
   <div class="atmo" aria-hidden="true">
@@ -292,7 +290,7 @@
         <button class="mic-btn" id="btnMicChat" aria-label="语音输入">
           <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
         </button>
-        <input type="text" id="chatInput" placeholder="问本草、问养生，或说“带我去某境”…" autocomplete="off">
+        <input type="text" id="chatInput" placeholder="本草、养生、医圣旧事，皆可相询…" autocomplete="off">
         <button class="send-btn" id="btnSend" aria-label="发送">
           <svg viewBox="0 0 24 24"><path d="M4 12 20 4l-4 16-4.5-6.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
         </button>
