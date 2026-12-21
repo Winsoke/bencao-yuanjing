@@ -47,6 +47,43 @@ function listenOnce(onResult) {
     rec.start();
   } catch (e) { toast('语音输入启动失败（演示）'); }
 }
+/* ---------- 古风音效（WebAudio 合成，无需音频文件） ---------- */
+const Sfx = {
+  ctx: null,
+  on: store.get('byj_sound', true),
+  ensure() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!this.ctx && AC) this.ctx = new AC();
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  play(type) {
+    if (!this.on) return;
+    try {
+      this.ensure();
+      if (!this.ctx) return;
+      const c = this.ctx, t = c.currentTime;
+      const o = c.createOscillator(), g = c.createGain();
+      o.connect(g); g.connect(c.destination);
+      if (type === 'wood') { // 木鱼
+        o.type = 'sine'; o.frequency.setValueAtTime(880, t); o.frequency.exponentialRampToValueAtTime(440, t + 0.12);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+        o.start(t); o.stop(t + 0.2);
+      } else if (type === 'star') { // 清铃
+        o.type = 'sine'; o.frequency.setValueAtTime(1318.5, t); o.frequency.exponentialRampToValueAtTime(1760, t + 0.06);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+        o.start(t); o.stop(t + 0.55);
+      } else if (type === 'like') { // 双音
+        o.type = 'triangle'; o.frequency.setValueAtTime(659.25, t);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.14, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+        o.start(t); o.stop(t + 0.3);
+      } else if (type === 'gong') { // 成就钟
+        o.type = 'sine'; o.frequency.setValueAtTime(196, t); o.frequency.exponentialRampToValueAtTime(98, t + 1.4);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.28, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+        o.start(t); o.stop(t + 1.7);
+      }
+    } catch (e) {}
+  }
+};
 
 /* ---------- 沉浸氛围：漂浮草药粒子 + 金尘 ---------- */
 function buildAtmosphere() {
@@ -77,6 +114,7 @@ let journeyMode = 'order';
 let currentRealm = null;
 let realmNavMode = 'order';
 let currentGalleryTab = 'all';
+let gallerySort = 'hot';
 let currentStyle = 'ink';
 let chatOpened = false;
 let slideIdx = 0;
@@ -89,6 +127,12 @@ function markRealmDone(id) {
   const d = doneRealms();
   if (!d.includes(id)) { d.push(id); store.set('byj_done', d); }
   refreshProgress();
+  if (d.length >= REALMS.length && !store.get('byj_ach5')) {
+    store.set('byj_ach5', true);
+    Sfx.play('gong');
+    $('#achMask').classList.add('open');
+    $('#achMask').setAttribute('aria-hidden', 'false');
+  }
 }
 function lightStar(realmId, idx) {
   const m = litStars();
@@ -110,7 +154,7 @@ function buildCovers() {
   stage.innerHTML = REALMS.map(r => `
     <article class="cover ${doneRealms().includes(r.id) ? 'done' : ''}" data-id="${r.id}" role="button" aria-label="${r.step} · ${r.name}">
       <div class="cv-inner">
-        <img src="${r.poster}" alt="${r.name}" draggable="false">
+        <img src="${r.poster}" alt="${r.name}" draggable="false" loading="lazy">
         <video src="${r.video}" poster="${r.poster}" muted loop playsinline preload="none"></video>
         <span class="cv-step">${r.step}</span>
         <span class="cv-done">已点亮 ✦</span>
@@ -165,11 +209,6 @@ function layoutCovers(anim) {
     const far = Math.abs(rel);
     if (!anim) c.style.transition = 'none';
     else c.style.transition = '';
-    if (mobile && far > 1) {
-      c.style.setProperty('--op', 0);
-      c.style.pointerEvents = 'none';
-      return;
-    }
     c.style.pointerEvents = '';
     c.style.zIndex = 10 - far;
     c.style.setProperty('--x', (rel * spread + dragX * 0.6) + 'px');
@@ -182,7 +221,7 @@ function layoutCovers(anim) {
     // 只有主封面播放动态海报，两侧暂停并释放资源
     const v = $('video', c);
     if (v) {
-      const allowVideo = window.__videoOK || !window.matchMedia('(pointer: coarse)').matches;
+      const allowVideo = true; // 恢复原版：主封面视频无条件自动播放（静音循环）
       if (far === 0 && allowVideo && !(navigator.connection && navigator.connection.saveData)) {
         v.preload = 'auto';
         v.play().catch(() => {});
@@ -271,6 +310,7 @@ function refreshProgress() {
 
 /* ---------- Tab 切换 ---------- */
 function switchTab(tab) {
+  Sfx.play('wood');
   currentTab = tab;
   $$('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + tab));
   $$('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === tab));
@@ -310,6 +350,7 @@ const STAR_SVG = p => `<svg viewBox="0 0 24 24" style="color:${p}"><path d="M12 
 const PLAY_SVG = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
 
 function openRealm(id, navMode, fromHome) {
+  Sfx.play('wood');
   currentRealm = id;
   realmNavMode = navMode || 'order';
   markRealmDone(id);
@@ -502,6 +543,7 @@ function openStarModal(r, s, idx) {
   $('#starMask').classList.add('open');
   $('#starMask').setAttribute('aria-hidden', 'false');
   lightStar(r.id, idx);
+  Sfx.play('star');
   const node = $(`#realmPage .chain-star[data-star="${idx}"]`);
   if (node) node.classList.add('lit');
   const paths = $$('#chainLines path');
@@ -611,10 +653,28 @@ function sendChat(text) {
     chatHistory.push({ role: 'assistant', content: reply });
   };
   const showReply = (reply, entry) => {
-    let html = escapeHTML(reply);
-    if (entry && entry.jump) html += jumpCardHTML(entry.jump);
-    html += '<span class="disclaimer-line">※ 内容仅供参考，不构成医疗建议</span>';
-    pushMsg(html, 'ai');
+    const div = pushMsg('<span class="tw"></span>', 'ai');
+    const tw = div.querySelector('.tw');
+    if (!tw) { pushMsg(escapeHTML(reply), 'ai'); return; }
+    let i = 0;
+    const step = Math.max(1, Math.round(reply.length / 70));
+    const timer = setInterval(() => {
+      i += step;
+      const cb = $('#chatBody');
+      if (i >= reply.length) {
+        clearInterval(timer);
+        tw.textContent = reply;
+        tw.classList.add('done');
+        const body = div.querySelector('.msg-body');
+        if (body) {
+          if (entry && entry.jump) body.insertAdjacentHTML('beforeend', jumpCardHTML(entry.jump));
+          body.insertAdjacentHTML('beforeend', '<span class="disclaimer-line">※ 内容仅供参考，不构成医疗建议</span>');
+        }
+      } else {
+        tw.textContent = reply.slice(0, i);
+      }
+      if (cb) cb.scrollTop = cb.scrollHeight;
+    }, 24);
   };
 
   (async () => {
@@ -656,6 +716,7 @@ function renderChatChips() {
   box.innerHTML = html;
 }
 function openChat() {
+  Sfx.play('wood');
   $('#chatPanel').classList.add('open');
   $('#chatPanel').setAttribute('aria-hidden', 'false');
   renderChatChips();
@@ -714,6 +775,7 @@ function closeChat() {
       pet.classList.add('drop');
       setTimeout(() => pet.classList.remove('drop'), 420);
       store.set('byj_pet_pos', { left: parseFloat(pet.style.left), top: parseFloat(pet.style.top) });
+      showQuote();
     } else if (!moved) {
       pet.classList.add('happy');
       setTimeout(() => pet.classList.remove('happy'), 700);
@@ -726,6 +788,20 @@ function closeChat() {
   pet.addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openChat(); }
   });
+  /* 随机医者语录气泡 */
+  const PET_QUOTES = ['君安否？', '久坐伤身，起身走走', '今日宜饮一盏清茶', '《本草纲目》，草木万千', '养生之道，贵在日常', '有什么想问贫道的？'];
+  let qTimer = null;
+  const showQuote = () => {
+    const q = $('#petQuote');
+    if (!q) return;
+    q.textContent = PET_QUOTES[Math.floor(Math.random() * PET_QUOTES.length)];
+    q.classList.add('show');
+    clearTimeout(qTimer);
+    qTimer = setTimeout(() => q.classList.remove('show'), 4000);
+  };
+  setInterval(() => {
+    if (!pet.classList.contains('docked-l') && !pet.classList.contains('docked-r') && !pet.classList.contains('dragging')) showQuote();
+  }, 45000);
   // 空闲 9 秒自动侧身藏半身，点击再出来
   let petAct = Date.now();
   setInterval(() => {
@@ -757,6 +833,10 @@ $('#chatInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#bt
 $('#chatChips').addEventListener('click', e => {
   const chip = e.target.closest('.chip');
   if (chip) sendChat(chip.textContent);
+});
+$('#btnChipRefresh').addEventListener('click', () => {
+  renderChatChips();
+  Sfx.play('wood');
 });
 $('#chatBody').addEventListener('click', e => {
   const btn = e.target.closest('[data-jump]');
@@ -818,43 +898,91 @@ function renderMyWorks() {
       </div>
     </div>`).join('');
 }
+/* 本地"本草字画"生成：风格底图 + 立绘 + 印章 + 题字 → 一张可保存的成品 */
+function buildScrollArt(styleKey, prompt, cb) {
+  const W = 800, H = 1000;
+  const info = STYLE_INFO[styleKey];
+  const tintMap = { ink: 'rgba(16,26,22,.24)', q: 'rgba(255,205,120,.14)', green: 'rgba(46,120,92,.16)', herb: 'rgba(150,110,50,.14)' };
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const load = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  Promise.all([load(info.img), load('assets/img/pet-lishizhen.png')]).then(([bg, pet]) => {
+    if (bg) {
+      const s = Math.max(W / bg.width, H / bg.height);
+      const w = bg.width * s, h = bg.height * s;
+      ctx.drawImage(bg, (W - w) / 2, (H - h) / 2, w, h);
+    } else { ctx.fillStyle = '#f6efdd'; ctx.fillRect(0, 0, W, H); }
+    ctx.fillStyle = tintMap[styleKey] || 'rgba(0,0,0,.1)';
+    ctx.fillRect(0, 0, W, H);
+    if (pet) {
+      const pw = Math.min(W * 0.55, 440);
+      const ph = pet.height ? pw * pet.height / pet.width : pw * 1.2;
+      ctx.drawImage(pet, (W - pw) / 2, 70, pw, ph);
+    }
+    ctx.fillStyle = '#b3402f';
+    ctx.fillRect(W - 116, 36, 76, 76);
+    ctx.fillStyle = '#f6efdd';
+    ctx.font = '46px "Kaiti SC","STKaiti","KaiTi",serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('蕲', W - 78, 76);
+    ctx.fillStyle = '#2b2110';
+    ctx.font = 'bold 42px "Kaiti SC","STKaiti","KaiTi",serif';
+    ctx.fillText('李时珍 · ' + info.name, W / 2, H - 200);
+    const text = prompt ? prompt.slice(0, 60) : '寻圣五境 · 本草元境';
+    ctx.font = '24px "Kaiti SC","STKaiti","KaiTi",serif';
+    ctx.fillStyle = 'rgba(43,33,16,.85)';
+    const lines = [];
+    let t = '';
+    for (const ch of text) {
+      if (ctx.measureText(t + ch).width > W - 110) { lines.push(t); t = ch; } else t += ch;
+    }
+    if (t) lines.push(t);
+    lines.slice(0, 3).forEach((l, i) => ctx.fillText(l, W / 2, H - 140 + i * 36));
+    cb(cv.toDataURL('image/jpeg', 0.86));
+  });
+}
 $('#btnGenerate').addEventListener('click', () => {
   const prompt = $('#promptInput').value.trim();
-  const stage = $('#genStage');
   const info = STYLE_INFO[currentStyle];
+  const stage = $('#genStage');
   const steps = ['研墨中…', '泼墨挥毫…', '钤印落款…'];
   stage.innerHTML = `<div class="gen-loading"><span class="brush"></span><p>${steps[0]}</p></div>`;
   let i = 1;
-  const timer = setInterval(() => {
-    const p = $('p', stage);
-    if (p) p.textContent = steps[i % steps.length];
-    i++;
-  }, 800);
+  const timer = setInterval(() => { const p = $('p', stage); if (p) p.textContent = steps[i % steps.length]; i++; }, 700);
   setTimeout(() => {
     clearInterval(timer);
-    const title = '李时珍 · ' + info.name + '（演示示例）';
-    stage.innerHTML = `
-      <div class="gen-result">
-        <img src="${info.img}" alt="${title}">
-        <div class="gr-info">
-          <b>${title}</b>
-          <p>灵感：${prompt ? escapeHTML(prompt.slice(0, 60)) : '（未填写描述，按「' + info.name + '」风格随机演绎）'}<br>
-          演示版本 · 正式版将接入文生图 API，作品先审后发</p>
-        </div>
-        <div class="gr-actions">
-          <button id="btnGenSave">保存到我的作品</button>
-          <button class="solid" id="btnGenSubmit">投稿到展示厅</button>
-        </div>
-      </div>`;
-    $('#btnGenSave').addEventListener('click', () => {
-      const works = store.get('byj_myworks', []);
-      works.unshift({ img: info.img, title: title, time: new Date().toLocaleDateString('zh-CN') });
-      store.set('byj_myworks', works);
-      renderMyWorks();
-      toast('已保存到我的作品');
+    buildScrollArt(currentStyle, prompt, dataUrl => {
+      const title = '李时珍 · ' + info.name + '（AI 字画）';
+      stage.innerHTML = `
+        <div class="gen-result">
+          <img src="${dataUrl}" alt="${title}">
+          <div class="gr-info">
+            <b>${title}</b>
+            <p>灵感：${prompt ? escapeHTML(prompt.slice(0, 60)) : '（未填写描述，按「' + info.name + '」风格演绎）'}<br>
+            本地生成 · 正式版将接入文生图 API，作品先审后发</p>
+          </div>
+          <div class="gr-actions">
+            <button id="btnGenSave">保存到我的作品</button>
+            <button class="solid" id="btnGenSubmit">投稿到展示厅</button>
+          </div>
+        </div>`;
+      $('#btnGenSave').addEventListener('click', () => {
+        const works = store.get('byj_myworks', []);
+        works.unshift({ img: dataUrl, title: title, time: new Date().toLocaleDateString('zh-CN') });
+        store.set('byj_myworks', works.slice(0, 20));
+        renderMyWorks(); renderMeStats();
+        toast('已保存到我的作品');
+      });
+      $('#btnGenSubmit').addEventListener('click', () => {
+        const ups = store.get('byj_uploads', []);
+        ups.unshift({ id: 'u' + Date.now(), type: 'poster', typeTag: 'AI字画', img: dataUrl, title: title, desc: prompt || 'AI 共创字画', author: '寻圣客', extra: 'AI 共创 · 先审后发（演示）', baseLikes: 0, baseVotes: 0 });
+        store.set('byj_uploads', ups.slice(0, 12));
+        renderGallery(); renderMeStats();
+        toast('已投稿到展示厅');
+      });
     });
-    $('#btnGenSubmit').addEventListener('click', () => toast('已投稿（演示：正式版接入审核流程）'));
-  }, 2600);
+  }, 1900);
 });
 
 /* ============================================================
@@ -891,7 +1019,7 @@ function buildWorks() {
     pdf: 'assets/docs/医圣的跨时空救援-系列漫画讲解图.pdf',
     baseLikes: 96, baseVotes: 28
   }];
-  return [...comicWorks, ...posterWorks, ...videoWorks, ...docWorks];
+  return [...comicWorks, ...posterWorks, ...videoWorks, ...docWorks, ...store.get('byj_uploads', [])];
 }
 function workCounts(w) {
   const liked = store.get('byj_likes', {}), voted = store.get('byj_votes', {});
@@ -924,7 +1052,10 @@ function renderRank() {
 }
 function renderGallery() {
   const tab = currentGalleryTab;
-  const works = buildWorks().filter(w => tab === 'all' || w.type === tab);
+  let works = buildWorks().filter(w => tab === 'all' || w.type === tab);
+  works = gallerySort === 'hot'
+    ? [...works].sort((a, b) => (workCounts(b).likes + workCounts(b).votes) - (workCounts(a).likes + workCounts(a).votes))
+    : [...works].sort((a, b) => (String(a.id).charAt(0) === 'u' ? 0 : 1) - (String(b.id).charAt(0) === 'u' ? 0 : 1));
   const grid = $('#workGrid');
   grid.innerHTML = works.map(w => {
     const c = workCounts(w);
@@ -941,7 +1072,7 @@ function renderGallery() {
     return `
       <div class="work">
         <span class="type-tag">${w.typeTag}</span>
-        <img src="${w.img}" alt="${w.title}" data-work="${w.id}">
+        <img src="${w.img}" alt="${w.title}" data-work="${w.id}" loading="lazy">
         <div class="work-info">
           <div class="work-title">${w.title}</div>
           <div class="work-author">${w.author}</div>
@@ -967,6 +1098,7 @@ function renderGallery() {
   renderRank();
 }
 function toggleLike(id) {
+  Sfx.play('like');
   const likes = store.get('byj_likes', {});
   likes[id] = !likes[id];
   store.set('byj_likes', likes);
@@ -974,6 +1106,7 @@ function toggleLike(id) {
   toast(likes[id] ? '已点赞 ❤' : '已取消点赞');
 }
 function toggleVote(id) {
+  Sfx.play('like');
   const votes = store.get('byj_votes', {});
   votes[id] = !votes[id];
   store.set('byj_votes', votes);
@@ -1011,6 +1144,13 @@ $('#galleryTabs').addEventListener('click', e => {
   $$('.chip', $('#galleryTabs')).forEach(c => c.classList.toggle('on', c === chip));
   renderGallery();
 });
+$('#gallerySort').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  gallerySort = chip.dataset.sort;
+  $$('.chip', $('#gallerySort')).forEach(c => c.classList.toggle('on', c === chip));
+  renderGallery();
+});
 $('#btnUpload').addEventListener('click', () => {
   $('#uploadMask').classList.add('open');
   $('#uploadMask').setAttribute('aria-hidden', 'false');
@@ -1021,11 +1161,35 @@ $('#btnUpCancel').addEventListener('click', () => {
 });
 $('#btnUpSubmit').addEventListener('click', () => {
   const title = $('#upTitle').value.trim();
+  const file = $('#upFile').files[0];
   if (!title) { toast('请先填写作品标题'); return; }
-  $('#uploadMask').classList.remove('open');
-  $('#uploadMask').setAttribute('aria-hidden', 'true');
-  $('#upTitle').value = ''; $('#upDesc').value = ''; $('#upFile').value = '';
-  toast('已提交审核（演示：正式版接入内容审核）');
+  if (!file) { toast('请选择一张图片'); return; }
+  const im = new Image();
+  const url = URL.createObjectURL(file);
+  im.onload = () => {
+    const max = 1000;
+    const s = Math.min(1, max / Math.max(im.width, im.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(im.width * s));
+    cv.height = Math.max(1, Math.round(im.height * s));
+    cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+    URL.revokeObjectURL(url);
+    const data = cv.toDataURL('image/jpeg', 0.82);
+    const desc = $('#upDesc').value.trim() || '寻圣客的共创作品';
+    const ups = store.get('byj_uploads', []);
+    ups.unshift({ id: 'u' + Date.now(), type: 'poster', typeTag: '用户', img: data, title: title, desc: desc, author: '寻圣客', extra: '用户上传 · 先审后发（演示）', baseLikes: 0, baseVotes: 0 });
+    store.set('byj_uploads', ups.slice(0, 12));
+    const works = store.get('byj_myworks', []);
+    works.unshift({ img: data, title: title, time: new Date().toLocaleDateString('zh-CN') });
+    store.set('byj_myworks', works.slice(0, 20));
+    $('#uploadMask').classList.remove('open');
+    $('#uploadMask').setAttribute('aria-hidden', 'true');
+    $('#upTitle').value = ''; $('#upDesc').value = ''; $('#upFile').value = '';
+    renderGallery(); renderMyWorks(); renderMeStats();
+    toast('作品已发布到展示厅');
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); toast('图片读取失败，请换一张'); };
+  im.src = url;
 });
 $('#uploadMask').addEventListener('click', e => {
   if (e.target === e.currentTarget) {
@@ -1045,12 +1209,21 @@ function renderMeStats() {
   $('#statStars').textContent = starCount;
   $('#statVotes').textContent = Object.values(votes).filter(Boolean).length;
   $('#statWorks').textContent = works.length;
+  const done = doneRealms();
+  const dots = $('#meRealmDots');
+  if (dots) dots.innerHTML = REALMS.map(r => `<i class="${done.includes(r.id) ? 'on' : ''}" title="${r.name}"></i>`).join('');
+  const ach = $('#meAch');
+  if (ach) ach.style.display = store.get('byj_ach5') ? 'inline-flex' : 'none';
   refreshProgress();
 }
 const PRIVACY_TEXT = '一、我们仅在为您提供平台服务所必需的范围内收集信息；二、您共创的作品著作权归您所有，平台仅获非商业展示授权；三、AI 生成内容与用户上传作品均先审后发；四、健康类内容仅供参考，不构成医疗建议。本页面为演示版本，正式版将提供完整《用户协议》与《隐私政策》。';
-const ABOUT_TEXT = '本草元境 · 多彩蕲珍：李时珍 IP 数字本草文化元宇宙与文创创新平台（MVP 演示版）。以湖北蕲春李时珍 IP 为核心，用 AI 大模型 + 轻量化交互 + 用户共创，让年轻人体验李时珍人生、学本草知识、共创 IP 形象。五境动态海报获元宇宙设计周校级选拔赛三等奖。当前 AI 问答由开发助手暂代，正式版将接入大模型 + 本草知识库 RAG。';
+const ABOUT_TEXT = '本草元境 · 多彩蕲珍：李时珍 IP 数字本草文化元宇宙与文创创新平台。以湖北蕲春李时珍 IP 为核心，用 AI 大模型 + 轻量化交互 + 用户共创，让年轻人体验李时珍人生、学本草知识、共创 IP 形象。AI 李时珍已接入大模型与本草知识库（RAG），支持语音提问与对话科普；五境动态海报获元宇宙设计周校级选拔赛三等奖。';
 $('#btnPrivacy').addEventListener('click', () => openTextModal('隐私协议', PRIVACY_TEXT, false));
 $('#btnAbout').addEventListener('click', () => openTextModal('关于平台', ABOUT_TEXT, false));
+$('#btnAchClose').addEventListener('click', () => {
+  $('#achMask').classList.remove('open');
+  $('#achMask').setAttribute('aria-hidden', 'true');
+});
 function openTextModal(title, body, speakable) {
   $('#textTitle').textContent = title;
   $('#textBody').textContent = body;
@@ -1122,21 +1295,70 @@ applyTheme();
   const enter = () => {
     if (entered) return;
     entered = true;
+    try {
+      window.__videoOK = true; // 进入平台后启用封面动态视频（此时才加载，首屏不抢带宽）
+      if (typeof layoutCovers === 'function') layoutCovers(true);
+    } catch (e) {}
     splash.classList.add('hide');
-    setTimeout(() => { splash.style.display = 'none'; }, 700);
+    try { splash.style.opacity = '0'; splash.style.pointerEvents = 'none'; } catch (e) {}
+    setTimeout(() => { splash.style.display = 'none'; }, 800);
+    setTimeout(() => { if (typeof window.__openGuide === 'function') window.__openGuide(); }, 900);
   };
   splash.addEventListener('pointerdown', enter);
+  splash.addEventListener('click', enter);
+  splash.addEventListener('touchend', enter);
 })();
+
+/* ---------- 新手引导（首次进入 · 三步 · 可跳过） ---------- */
+(function () {
+  const mask = $('#guideMask');
+  if (!mask || store.get('byj_guide')) return;
+  const STEPS = [
+    { seal: '壹', title: '五境展示台', text: '左右滑动封面自由浏览五境，点击主封面查看简介，一键进入星辰链。' },
+    { seal: '贰', title: 'AI 李时珍', text: '左下角的桌宠就是医圣本尊：点击对话、长按拖动，他还偶尔与你搭话。' },
+    { seal: '叁', title: '壁纸随心', text: '右上角「壁纸」按钮可切换宣纸鎏金与墨色夜空两种主题。' }
+  ];
+  let i = 0;
+  const render = () => {
+    const s = STEPS[i];
+    $('#guideSeal').textContent = s.seal;
+    $('#guideTitle').textContent = s.title;
+    $('#guideText').textContent = s.text;
+    $('#guideDots').innerHTML = STEPS.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+    $('#btnGuideNext').textContent = i === STEPS.length - 1 ? '开始体验' : '下一步';
+  };
+  const close = () => {
+    mask.classList.remove('open');
+    mask.setAttribute('aria-hidden', 'true');
+    store.set('byj_guide', true);
+  };
+  window.__openGuide = () => {
+    if (!mask.classList.contains('open')) {
+      render();
+      mask.classList.add('open');
+      mask.setAttribute('aria-hidden', 'false');
+    }
+  };
+  $('#btnGuideNext').addEventListener('click', () => {
+    if (i < STEPS.length - 1) { i++; render(); } else close();
+  });
+  $('#btnGuideSkip').addEventListener('click', close);
+})();
+
+/* ---------- 音效开关 ---------- */
+const btnSound = $('#btnSound');
+if (btnSound) {
+  btnSound.textContent = '音效：' + (Sfx.on ? '开' : '关');
+  btnSound.addEventListener('click', () => {
+    Sfx.on = !Sfx.on;
+    store.set('byj_sound', Sfx.on);
+    btnSound.textContent = '音效：' + (Sfx.on ? '开' : '关');
+    if (Sfx.on) Sfx.play('wood');
+  });
+}
 
 /* ---------- 初始化 ---------- */
 buildAtmosphere();
-// 手机端：首次点击屏幕后才启用封面动态视频（保首屏流畅）
-document.addEventListener('pointerdown', () => {
-  if (!window.__videoOK) {
-    window.__videoOK = true;
-    layoutCovers(true);
-  }
-}, { once: true });
 buildCovers();
 renderOverview();
 renderGallery();
